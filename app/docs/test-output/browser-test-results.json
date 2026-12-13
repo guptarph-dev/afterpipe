@@ -1,0 +1,40 @@
+{
+  "tested_on": "2026-12-12",
+  "historical_only": true,
+  "note": "This run predates the redesign. Current parser evidence is core-results.json.",
+  "status": "PASS",
+  "empty_state": true,
+  "sample_rows": 180,
+  "sample_review_saved": true,
+  "csv_rows": 180,
+  "exception_rows": 166,
+  "manifest": {
+    "project": "AfterPipe",
+    "parser_version": "oberlin-coordinate-v1.0.0",
+    "generated_at": "2026-12-13T00:03:33.507Z",
+    "source_filename": "oberlin-2024-inventory.pdf",
+    "source_url": "https://cityofoberlin.com/wp-content/uploads/2025/03/2024-Lead-Service-Line-Inventory.pdf",
+    "row_count": 180,
+    "reviewed_count": 1,
+    "needs_review_count": 179,
+    "unknown_rows_preserved": 106,
+    "exception_count": 166,
+    "limits": [
+      "Oberlin text layout only",
+      "No OCR",
+      "No material prediction or safety determination"
+    ]
+  },
+  "full_pdf_rows": 2209,
+  "normalization_checks": {
+    "unknown": "unknown_likely_lead",
+    "nonlead": "non_lead_reported",
+    "unknownOverall": "unknown",
+    "csv": "\ufeff\"a\"\r\n\"x\"\"y\"\r\n"
+  },
+  "console_errors": [],
+  "console_warnings": [
+    "Warning: TT: invalid function id: 136",
+    "Warning: TT: undefined function: 21"
+  ]
+}

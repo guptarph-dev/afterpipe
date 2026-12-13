@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Inspect PDF text positions</title>
+<label>Inventory PDF <input type="file" id="f" accept=".pdf"></label>
+<script type="module">
+import {openPdf} from '../core.js';
+window.probe = async (file, number = 1) => {
+  const doc = await openPdf(file);
+  try {
+    const page = await doc.getPage(number);
+    const text = await page.getTextContent();
+    return text.items.map(item => ({text:item.str, x:item.transform[4], y:item.transform[5]}));
+  } finally {
+    await doc.loadingTask.destroy();
+  }
+};
+</script></html>

@@ -1,0 +1,19 @@
+{
+  "parser_version": "oberlin-pdfplumber-v1.1.0",
+  "input_sha256": "35c859627a7b590d2641688641be4ce53593076e92949ff118883f854c26c8cf",
+  "generated_utc": "2026-12-13T15:08:27.855133+00:00",
+  "row_count": 2223,
+  "exception_count": 623,
+  "unresolved_review_count": 2222,
+  "unknown_flag_count": 572,
+  "source_sha256": "35c859627a7b590d2641688641be4ce53593076e92949ff118883f854c26c8cf",
+  "input_filename": "oberlin-2024-inventory.pdf",
+  "input_kind": "pdf",
+  "reviewed_count": 1,
+  "source_urls": [
+    "https://cityofoberlin.com/wp-content/uploads/2025/03/2024-Lead-Service-Line-Inventory.pdf"
+  ],
+  "unknown_is_non_lead": false,
+  "safety_claim": false,
+  "limits": "Reported source labels only; no material prediction, safety, compliance, or pipe-condition conclusion."
+}

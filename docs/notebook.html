@@ -1,0 +1,628 @@
+<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>AfterPipe · Executed notebook</title><style>body{max-width:900px;margin:3em auto;padding:0 1.2em;color:#163a3d;background:#faf9f3;font:17px/1.5 system-ui}
+h1,h2{line-height:1.1;font-family:Georgia,serif}h2{margin-top:1.6em}summary{cursor:pointer}details{font-size:14px;margin:.3em 0}
+pre,.table{overflow:auto;background:#edf1eb;padding:1em}pre{white-space:pre-wrap;overflow-wrap:anywhere}table{border-collapse:collapse;font-size:14px}td,th{padding:5px;text-align:left}img{max-width:100%;height:auto}a{color:#215e58}</style><main><h1>AfterPipe | Check one line in Oberlin’s inventory</h1><p>The first row on North Cedar Street has two answers. The city side says “Unknown - Likely Lead.” The customer side says “Galvanized.” I wanted to keep both words intact when someone took this row out of the PDF.</p><p><strong>Run all cells.</strong> This notebook opens the first three pages of the city&#x27;s actual 2024 PDF. It reads their text, makes a review sheet, applies one clearly marked example decision and writes the four exports. The PDF excerpt travels inside the notebook. <a href="https://cityofoberlin.com/wp-content/uploads/2025/03/2024-Lead-Service-Line-Inventory.pdf#page=1">Original city inventory</a></p>
+<h2>Set up the reader</h2><p>The installation cell supplies the dependencies in a fresh Colab runtime. The following setup cells contain the same Python files as the repository.</p>
+<details><summary>Cell 1 · Python</summary><pre>%pip install -q &quot;pdfplumber&gt;=0.11,&lt;1&quot; &quot;pandas&gt;=2.2,&lt;3&quot;
+</pre></details>
+<pre>[verification] pip cell translated; using the prepared virtual environment
+</pre>
+<details><summary>Cell 2 · Python</summary><pre>from pathlib import Path
+import sys
+Path(&#x27;src/afterpipe&#x27;).mkdir(parents=True, exist_ok=True)
+sys.path.insert(0, str(Path(&#x27;src&#x27;).resolve()))
+</pre></details>
+<details><summary>Cell 3 · %%writefile src/afterpipe/__init__.py</summary><pre>%%writefile src/afterpipe/__init__.py
+&quot;&quot;&quot;AfterPipe: source-linked, human-reviewed public inventory rows.&quot;&quot;&quot;
+
+from .export import export_bundle
+from .extract import SOURCE_URL, extract_oberlin_pdf
+from .load import load_records
+from .normalize import derive_classification, normalize_material
+from .review import apply_review_file, prepare_records
+
+__all__ = [
+    &quot;SOURCE_URL&quot;, &quot;apply_review_file&quot;, &quot;derive_classification&quot;, &quot;export_bundle&quot;,
+    &quot;extract_oberlin_pdf&quot;, &quot;load_records&quot;, &quot;normalize_material&quot;, &quot;prepare_records&quot;,
+]
+__version__ = &quot;1.1.0&quot;
+</pre></details>
+<pre>Wrote src/afterpipe/__init__.py
+</pre>
+<details><summary>Cell 4 · %%writefile src/afterpipe/__main__.py</summary><pre>%%writefile src/afterpipe/__main__.py
+from .cli import main
+
+raise SystemExit(main())
+</pre></details>
+<pre>Wrote src/afterpipe/__main__.py
+</pre>
+<details><summary>Cell 5 · %%writefile src/afterpipe/cli.py</summary><pre>%%writefile src/afterpipe/cli.py
+&quot;&quot;&quot;Offline command-line entry point. No server, sockets, or listening ports.&quot;&quot;&quot;
+
+import argparse
+from pathlib import Path
+from typing import Sequence
+
+from .export import export_bundle
+from .extract import SOURCE_URL, extract_oberlin_pdf
+from .load import load_records
+from .review import apply_review_file, prepare_records
+
+
+def build_parser() -&gt; argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog=&quot;afterpipe&quot;,
+        description=&quot;Convert Oberlin inventory rows or PDF into source-linked CSVs. No server; no automatic network access.&quot;,
+        epilog=&quot;No server is started. Unknown labels remain unknown and require human review.&quot;,
+    )
+    parser.add_argument(&quot;--input&quot;, required=True, type=Path, help=&quot;Bundled/extracted .json, .csv, or the Oberlin text-based .pdf&quot;)
+    parser.add_argument(&quot;--output-dir&quot;, type=Path, default=Path(&quot;out&quot;), help=&quot;Directory for CSVs and run_manifest.json (default: out)&quot;)
+    parser.add_argument(&quot;--review-file&quot;, type=Path, action=&quot;append&quot;, default=[], help=&quot;Completed review CSV. Repeat in order to carry earlier decisions forward.&quot;)
+    parser.add_argument(&quot;--source-url&quot;, default=SOURCE_URL, help=&quot;Public source URL recorded during PDF extraction&quot;)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -&gt; int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        return run(args)
+    except (OSError, ValueError) as error:
+        parser.exit(2, f&quot;afterpipe: {error}\n&quot;)
+
+
+def run(args: argparse.Namespace) -&gt; int:
+    if args.input.suffix.lower() == &quot;.pdf&quot;:
+        source_rows = extract_oberlin_pdf(args.input, args.source_url)
+    else:
+        source_rows = load_records(args.input)
+    rows = prepare_records(source_rows)
+    for review_path in args.review_file:
+        apply_review_file(rows, review_path)
+    paths = export_bundle(rows, args.output_dir, source_path=args.input)
+    unknown_count = sum(&quot;unknown_material_preserved&quot; in row[&quot;flags&quot;] for row in rows)
+    print(f&quot;Rows processed: {len(rows)}&quot;)
+    print(f&quot;Unknown-material flags: {unknown_count}&quot;)
+    print(f&quot;Reviewed rows: {sum(row[&#x27;review_status&#x27;] == &#x27;reviewed&#x27; for row in rows)}&quot;)
+    for name, path in paths.items():
+        print(f&quot;{name}: {path}&quot;)
+    return 0
+</pre></details>
+<pre>Wrote src/afterpipe/cli.py
+</pre>
+<details><summary>Cell 6 · %%writefile src/afterpipe/export.py</summary><pre>%%writefile src/afterpipe/export.py
+&quot;&quot;&quot;CSV and manifest exports with source-page provenance intact.&quot;&quot;&quot;
+
+import csv
+import hashlib
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+from urllib.parse import urldefrag, urlsplit
+
+PARSER_VERSION = &quot;oberlin-pdfplumber-v1.1.0&quot;
+INVENTORY_COLUMNS = [
+    &quot;service_line_id&quot;, &quot;street_number&quot;, &quot;street_name&quot;, &quot;city&quot;, &quot;zip_code&quot;, &quot;county&quot;,
+    &quot;system_material_raw&quot;, &quot;system_material&quot;, &quot;previously_lead&quot;, &quot;installation_date&quot;,
+    &quot;metered&quot;, &quot;service_use&quot;, &quot;service_size&quot;, &quot;customer_material_raw&quot;, &quot;customer_material&quot;,
+    &quot;overall_classification&quot;, &quot;overall_classification_raw&quot;, &quot;review_status&quot;, &quot;review_note&quot;, &quot;flags&quot;,
+    &quot;source_filename&quot;, &quot;source_page&quot;, &quot;source_row&quot;, &quot;source_url&quot;, &quot;source_page_url&quot;,
+]
+EXCEPTION_COLUMNS = [
+    &quot;service_line_id&quot;, &quot;flag&quot;, &quot;system_material_raw&quot;, &quot;customer_material_raw&quot;,
+    &quot;review_status&quot;, &quot;review_note&quot;, &quot;source_filename&quot;, &quot;source_page&quot;, &quot;source_row&quot;, &quot;source_url&quot;, &quot;source_page_url&quot;,
+]
+REVIEW_COLUMNS = [
+    &quot;source_filename&quot;, &quot;source_page&quot;, &quot;source_row&quot;, &quot;service_line_id&quot;, &quot;street_number&quot;, &quot;street_name&quot;,
+    &quot;system_material_raw&quot;, &quot;system_material&quot;, &quot;customer_material_raw&quot;, &quot;customer_material&quot;,
+    &quot;overall_classification&quot;, &quot;flags&quot;, &quot;review_status&quot;, &quot;review_note&quot;, &quot;source_url&quot;, &quot;source_page_url&quot;,
+]
+
+
+def _write_csv(path: Path, rows: list[dict[str, Any]], columns: list[str]) -&gt; None:
+    with path.open(&quot;w&quot;, newline=&quot;&quot;, encoding=&quot;utf-8-sig&quot;) as handle:
+        writer = csv.DictWriter(handle, fieldnames=columns, extrasaction=&quot;ignore&quot;)
+        writer.writeheader()
+        for original in rows:
+            row = dict(original)
+            url = str(row.get(&quot;source_url&quot;) or &quot;&quot;)
+            if urlsplit(url).scheme in {&quot;http&quot;, &quot;https&quot;} and row.get(&quot;source_page&quot;):
+                row[&quot;source_page_url&quot;] = f&quot;{urldefrag(url).url}#page={row[&#x27;source_page&#x27;]}&quot;
+            if isinstance(row.get(&quot;flags&quot;), list):
+                row[&quot;flags&quot;] = &quot;;&quot;.join(row[&quot;flags&quot;])
+            writer.writerow(row)
+
+
+def export_bundle(rows: list[dict[str, Any]], output_dir: str | Path, source_path: str | Path | None = None) -&gt; dict[str, Path]:
+    &quot;&quot;&quot;Write all rows, one row per flag, a human review sheet, and a manifest.&quot;&quot;&quot;
+    destination = Path(output_dir)
+    destination.mkdir(parents=True, exist_ok=True)
+    paths = {
+        &quot;inventory&quot;: destination / &quot;normalized_inventory.csv&quot;,
+        &quot;exceptions&quot;: destination / &quot;exceptions.csv&quot;,
+        &quot;review_queue&quot;: destination / &quot;review_queue.csv&quot;,
+        &quot;manifest&quot;: destination / &quot;run_manifest.json&quot;,
+    }
+    digest = hashlib.sha256(Path(source_path).read_bytes()).hexdigest() if source_path else &quot;unknown&quot;
+    _write_csv(paths[&quot;inventory&quot;], rows, INVENTORY_COLUMNS)
+    exceptions = [
+        {**row, &quot;flag&quot;: flag}
+        for row in rows
+        for flag in row.get(&quot;flags&quot;, [])
+    ]
+    _write_csv(paths[&quot;exceptions&quot;], exceptions, EXCEPTION_COLUMNS)
+    unresolved = [row for row in rows if row.get(&quot;review_status&quot;) != &quot;reviewed&quot;]
+    _write_csv(paths[&quot;review_queue&quot;], unresolved, REVIEW_COLUMNS)
+    manifest = {
+        &quot;parser_version&quot;: PARSER_VERSION if source_path and Path(source_path).suffix.lower() == &quot;.pdf&quot; else &quot;afterpipe-row-loader-v1.1.0&quot;,
+        &quot;input_sha256&quot;: digest,
+        &quot;generated_utc&quot;: datetime.now(timezone.utc).isoformat(),
+        &quot;row_count&quot;: len(rows),
+        &quot;exception_count&quot;: len(exceptions),
+        &quot;unresolved_review_count&quot;: len(unresolved),
+        &quot;unknown_flag_count&quot;: sum(&quot;unknown_material_preserved&quot; in row.get(&quot;flags&quot;, []) for row in rows),
+        &quot;source_sha256&quot;: digest,
+        &quot;input_filename&quot;: Path(source_path).name if source_path else None,
+        &quot;input_kind&quot;: Path(source_path).suffix.lower().lstrip(&quot;.&quot;) if source_path else None,
+        &quot;reviewed_count&quot;: len(rows) - len(unresolved),
+        &quot;source_urls&quot;: sorted({str(row.get(&quot;source_url&quot;, &quot;&quot;)) for row in rows if row.get(&quot;source_url&quot;)}),
+        &quot;unknown_is_non_lead&quot;: False,
+        &quot;safety_claim&quot;: False,
+        &quot;limits&quot;: &quot;Reported source labels only; no material prediction, safety, compliance, or pipe-condition conclusion.&quot;,
+    }
+    paths[&quot;manifest&quot;].write_text(json.dumps(manifest, indent=2) + &quot;\n&quot;, encoding=&quot;utf-8&quot;)
+    return paths
+</pre></details>
+<pre>Wrote src/afterpipe/export.py
+</pre>
+<details><summary>Cell 7 · %%writefile src/afterpipe/extract.py</summary><pre>%%writefile src/afterpipe/extract.py
+&quot;&quot;&quot;Coordinate adapter for the documented text-based Oberlin PDF layout.&quot;&quot;&quot;
+
+import re
+from pathlib import Path
+from typing import Any
+
+import pdfplumber
+
+SOURCE_URL = &quot;https://cityofoberlin.com/wp-content/uploads/2025/03/2024-Lead-Service-Line-Inventory.pdf&quot;
+ID_PATTERN = re.compile(r&quot;^\d{2}\*\d+[A-Z]?\*\d+$&quot;)
+# Horizontal boundaries observed in the public Oberlin document, in PDF points.
+COLUMNS = {
+    &quot;service_line_id&quot;: (0, 147),
+    &quot;street_number&quot;: (147, 179.65),
+    &quot;street_name&quot;: (179.65, 256.05),
+    &quot;city&quot;: (256.05, 292.8),
+    &quot;zip_code&quot;: (292.8, 317.05),
+    &quot;county&quot;: (317.05, 348.4),
+    &quot;system_material_raw&quot;: (348.4, 424.9),
+    &quot;previously_lead&quot;: (424.9, 461.65),
+    &quot;installation_date&quot;: (461.65, 504),
+    &quot;metered&quot;: (504, 536.55),
+    &quot;service_use&quot;: (536.55, 572.15),
+    &quot;service_size&quot;: (572.15, 615),
+    &quot;customer_material_raw&quot;: (615, 1000),
+}
+
+
+def _lines(words: list[dict[str, Any]], tolerance: float = 1.5) -&gt; list[list[dict[str, Any]]]:
+    &quot;&quot;&quot;Group words into visual lines using their distance from the page top.&quot;&quot;&quot;
+    groups: list[dict[str, Any]] = []
+    for word in sorted(words, key=lambda item: (item[&quot;top&quot;], item[&quot;x0&quot;])):
+        if groups and abs(groups[-1][&quot;top&quot;] - word[&quot;top&quot;]) &lt;= tolerance:
+            groups[-1][&quot;words&quot;].append(word)
+        else:
+            groups.append({&quot;top&quot;: word[&quot;top&quot;], &quot;words&quot;: [word]})
+    return [group[&quot;words&quot;] for group in groups]
+
+
+def _text_in_range(words: list[dict[str, Any]], left: float, right: float) -&gt; str:
+    selected = [word for word in words if left &lt;= word[&quot;x0&quot;] &lt; right]
+    return &quot; &quot;.join(word[&quot;text&quot;].strip() for word in sorted(selected, key=lambda item: item[&quot;x0&quot;])).strip()
+
+
+def _row_from_line(words: list[dict[str, Any]], page_number: int, row_number: int, filename: str, source_url: str) -&gt; dict[str, Any]:
+    row: dict[str, Any] = {
+        &quot;source_filename&quot;: filename,
+        &quot;source_url&quot;: source_url,
+        &quot;source_page&quot;: page_number,
+        &quot;source_row&quot;: row_number,
+    }
+    for field, (left, right) in COLUMNS.items():
+        row[field] = _text_in_range(words, left, right)
+    row[&quot;service_line_id&quot;] = row[&quot;service_line_id&quot;].replace(&quot; &quot;, &quot;&quot;)
+    return row
+
+
+def extract_oberlin_pdf(path: str | Path, source_url: str = SOURCE_URL) -&gt; list[dict[str, Any]]:
+    &quot;&quot;&quot;Extract real rows; raise instead of returning a partial-looking empty CSV.&quot;&quot;&quot;
+    source = Path(path)
+    records: list[dict[str, Any]] = []
+    with pdfplumber.open(source) as document:
+        for page_number, page in enumerate(document.pages, start=1):
+            words = page.extract_words(keep_blank_chars=False, use_text_flow=False)
+            row_number = 0
+            for line in _lines(words):
+                candidate = _text_in_range(line, 0, 147).replace(&quot; &quot;, &quot;&quot;)
+                if not ID_PATTERN.fullmatch(candidate):
+                    if _text_in_range(line, 317.05, 348.4) == &quot;Lorain&quot;:
+                        raise ValueError(f&quot;Unrecognized service-line ID on page {page_number}: {candidate!r}&quot;)
+                    continue
+                row_number += 1
+                records.append(_row_from_line(line, page_number, row_number, source.name, source_url))
+            if not row_number:
+                raise ValueError(f&quot;No Oberlin-style rows on page {page_number}. Check the layout and text layer.&quot;)
+            page.close()
+    if not records:
+        raise ValueError(&quot;No pages with Oberlin inventory records.&quot;)
+    return records
+</pre></details>
+<pre>Wrote src/afterpipe/extract.py
+</pre>
+<details><summary>Cell 8 · %%writefile src/afterpipe/load.py</summary><pre>%%writefile src/afterpipe/load.py
+&quot;&quot;&quot;Read bundled JSON/CSV rows without changing their source text.&quot;&quot;&quot;
+
+import csv
+import json
+from pathlib import Path
+from typing import Any
+
+
+def _integer_provenance(row: dict[str, Any]) -&gt; dict[str, Any]:
+    cleaned = dict(row)
+    for field in (&quot;source_page&quot;, &quot;source_row&quot;):
+        value = cleaned.get(field, &quot;&quot;)
+        if not str(value).strip().isdigit() or int(value) &lt;= 0:
+            raise ValueError(f&quot;Each record needs a positive integer {field}.&quot;)
+        cleaned[field] = int(value)
+    return cleaned
+
+
+def load_records(path: str | Path) -&gt; list[dict[str, Any]]:
+    &quot;&quot;&quot;Load a JSON array or CSV of previously extracted public records.&quot;&quot;&quot;
+    source = Path(path)
+    if source.suffix.lower() == &quot;.json&quot;:
+        data = json.loads(source.read_text(encoding=&quot;utf-8&quot;))
+        if not isinstance(data, list) or not all(isinstance(row, dict) for row in data):
+            raise ValueError(&quot;Input must be a JSON array of row objects.&quot;)
+        return [_integer_provenance(row) for row in data]
+    if source.suffix.lower() == &quot;.csv&quot;:
+        with source.open(newline=&quot;&quot;, encoding=&quot;utf-8-sig&quot;) as handle:
+            return [_integer_provenance(row) for row in csv.DictReader(handle)]
+    raise ValueError(&quot;Row input must be .json or .csv; use a .pdf for extraction.&quot;)
+</pre></details>
+<pre>Wrote src/afterpipe/load.py
+</pre>
+<details><summary>Cell 9 · %%writefile src/afterpipe/normalize.py</summary><pre>%%writefile src/afterpipe/normalize.py
+&quot;&quot;&quot;Conservative material labels; source text is never discarded.&quot;&quot;&quot;
+
+import re
+
+
+def normalize_material(raw: object) -&gt; str:
+    &quot;&quot;&quot;Map an observed label to a small schema without guessing unknowns.&quot;&quot;&quot;
+    value = re.sub(r&quot;\s+&quot;, &quot; &quot;, str(raw or &quot;&quot;).strip().lower())
+    if not value:
+        return &quot;unmapped&quot;
+    if value == &quot;lead&quot;:
+        return &quot;lead&quot;
+    if value == &quot;galvanized&quot;:
+        return &quot;galvanized_requires_review&quot;
+    if &quot;unknown&quot; in value:
+        if &quot;unlikely lead&quot; in value or &quot;likely non&quot; in value:
+            return &quot;unknown_likely_non_lead&quot;
+        if &quot;likely lead&quot; in value:
+            return &quot;unknown_likely_lead&quot;
+        return &quot;unknown&quot;
+    if value in {&quot;non-lead&quot;, &quot;non-lead - copper&quot;, &quot;non-lead - plastic&quot;, &quot;non-lead - other&quot;}:
+        return &quot;non_lead&quot;
+    return &quot;unmapped&quot;
+
+
+def derive_classification(system_material: str, customer_material: str) -&gt; str:
+    &quot;&quot;&quot;Summarize two reported side labels; this is not a safety decision.&quot;&quot;&quot;
+    sides = (system_material, customer_material)
+    if &quot;lead&quot; in sides:
+        return &quot;lead_reported&quot;
+    if any(side.startswith(&quot;unknown&quot;) for side in sides):
+        return &quot;unknown&quot;
+    if &quot;galvanized_requires_review&quot; in sides:
+        return &quot;galvanized_requires_review&quot;
+    if all(side == &quot;non_lead&quot; for side in sides):
+        return &quot;non_lead_reported&quot;
+    return &quot;needs_review&quot;
+</pre></details>
+<pre>Wrote src/afterpipe/normalize.py
+</pre>
+<details><summary>Cell 10 · %%writefile src/afterpipe/review.py</summary><pre>%%writefile src/afterpipe/review.py
+&quot;&quot;&quot;Keep the printed record and the reviewer&#x27;s decision together.&quot;&quot;&quot;
+
+import csv
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import Any
+
+from .normalize import derive_classification, normalize_material
+
+ALLOWED_MATERIALS = {
+    &quot;lead&quot;, &quot;non_lead&quot;, &quot;unknown&quot;, &quot;unknown_likely_lead&quot;,
+    &quot;unknown_likely_non_lead&quot;, &quot;galvanized_requires_review&quot;, &quot;unmapped&quot;,
+}
+ALLOWED_STATUSES = {&quot;needs_review&quot;, &quot;not_reviewed&quot;, &quot;reviewed&quot;}
+IDENTITY_FIELDS = (&quot;source_filename&quot;, &quot;source_url&quot;, &quot;service_line_id&quot;,
+                   &quot;system_material_raw&quot;, &quot;customer_material_raw&quot;)
+
+
+def _refresh(row, duplicate):
+    system, customer = row[&quot;system_material&quot;], row[&quot;customer_material&quot;]
+    overall = derive_classification(system, customer)
+    row[&quot;overall_classification&quot;] = overall
+    flags = []
+    if not row.get(&quot;service_line_id&quot;):
+        flags.append(&quot;missing_service_line_id&quot;)
+    if not row.get(&quot;street_number&quot;) or not row.get(&quot;street_name&quot;):
+        flags.append(&quot;incomplete_location&quot;)
+    if not row.get(&quot;system_material_raw&quot;):
+        flags.append(&quot;missing_system_material&quot;)
+    if not row.get(&quot;customer_material_raw&quot;):
+        flags.append(&quot;missing_customer_material&quot;)
+    if duplicate:
+        flags.append(&quot;duplicate_service_line_id&quot;)
+    if &quot;unmapped&quot; in (system, customer):
+        flags.append(&quot;unsupported_material_label&quot;)
+    if any(side.startswith(&quot;unknown&quot;) for side in (system, customer)):
+        flags.append(&quot;unknown_material_preserved&quot;)
+    if &quot;galvanized_requires_review&quot; in (system, customer) or any(
+        normalize_material(row.get(f&quot;{side}_material_raw&quot;)) == &quot;galvanized_requires_review&quot;
+        for side in (&quot;system&quot;, &quot;customer&quot;)
+    ):
+        flags.append(&quot;galvanized_requires_history_review&quot;)
+    reported = str(row.get(&quot;overall_classification_raw&quot;) or &quot;&quot;).strip()
+    if reported:
+        material = normalize_material(reported)
+        if derive_classification(material, material) != overall or material == &quot;unmapped&quot;:
+            flags.append(&quot;classification_mismatch&quot;)
+    row[&quot;flags&quot;] = flags
+
+
+def prepare_records(records: list[dict[str, Any]]) -&gt; list[dict[str, Any]]:
+    rows = [dict(row) for row in records]
+    counts = Counter(row.get(&quot;service_line_id&quot;) for row in rows)
+    for row in rows:
+        for side in (&quot;system&quot;, &quot;customer&quot;):
+            row[f&quot;{side}_material&quot;] = normalize_material(row.get(f&quot;{side}_material_raw&quot;))
+        row[&quot;review_status&quot;] = &quot;needs_review&quot;
+        row[&quot;review_note&quot;] = &quot;&quot;
+        _refresh(row, bool(row.get(&quot;service_line_id&quot;) and counts[row[&quot;service_line_id&quot;]] &gt; 1))
+    return rows
+
+
+def _location(row):
+    try:
+        key = (int(row[&quot;source_page&quot;]), int(row[&quot;source_row&quot;]))
+        if min(key) &gt; 0:
+            return key
+    except (KeyError, ValueError, TypeError):
+        pass
+    raise ValueError(&quot;Review needs a positive source_page and source_row.&quot;)
+
+
+def apply_review_file(rows: list[dict[str, Any]], path: str | Path) -&gt; None:
+    &quot;&quot;&quot;Validate the whole sheet before changing any row.&quot;&quot;&quot;
+    locations = defaultdict(list)
+    for index, row in enumerate(rows):
+        locations[_location(row)].append(index)
+
+    changes = {}
+    with Path(path).open(newline=&quot;&quot;, encoding=&quot;utf-8-sig&quot;) as handle:
+        reader = csv.DictReader(handle)
+        if not {&quot;source_page&quot;, &quot;source_row&quot;}.issubset(reader.fieldnames or []):
+            raise ValueError(&quot;Review CSV needs source_page and source_row columns.&quot;)
+        for decision in reader:
+            key = _location(decision)
+            # Older sheets only have page and row. Those must identify exactly one record.
+            matches = [i for i in locations[key] if all(
+                field not in decision or decision[field] == str(rows[i].get(field) or &quot;&quot;)
+                for field in IDENTITY_FIELDS
+            )]
+            if len(matches) != 1:
+                raise ValueError(f&quot;Review at page {key[0]}, row {key[1]} has no unique matching source record.&quot;)
+            index = matches[0]
+            if index in changes:
+                raise ValueError(f&quot;Duplicate decision for page {key[0]}, row {key[1]}.&quot;)
+            row = rows[index].copy()
+            note = (decision.get(&quot;review_note&quot;, row[&quot;review_note&quot;]) or &quot;&quot;).strip()
+            for side in (&quot;system&quot;, &quot;customer&quot;):
+                field = f&quot;{side}_material&quot;
+                proposed = (decision.get(field) or &quot;&quot;).strip()
+                if not proposed or proposed == row[field]:
+                    continue
+                if proposed not in ALLOWED_MATERIALS:
+                    raise ValueError(f&quot;Unsupported normalized material: {proposed}&quot;)
+                raw = row.get(f&quot;{field}_raw&quot;)
+                original = normalize_material(raw)
+                if original != &quot;unmapped&quot; or not str(raw or &quot;&quot;).strip():
+                    if proposed not in {original, &quot;unknown&quot;}:
+                        raise ValueError(f&quot;Keep the printed {original} on the {side} side, or mark it unknown.&quot;)
+                if not note:
+                    raise ValueError(&quot;Explain a mapping change in review_note.&quot;)
+                row[field] = proposed
+            status = (decision.get(&quot;review_status&quot;) or row[&quot;review_status&quot;]).strip()
+            if status not in ALLOWED_STATUSES:
+                raise ValueError(f&quot;Unsupported review status: {status}&quot;)
+            if status == &quot;reviewed&quot; and not note:
+                raise ValueError(&quot;Record what you checked in review_note.&quot;)
+            row[&quot;review_status&quot;], row[&quot;review_note&quot;] = status, note
+            _refresh(row, &quot;duplicate_service_line_id&quot; in row[&quot;flags&quot;])
+            changes[index] = row
+    for index, row in changes.items():
+        rows[index].update(row)
+</pre></details>
+<pre>Wrote src/afterpipe/review.py
+</pre>
+<details><summary>Cell 11 · #@title Unpack pages 1–3 from the original city PDF</summary><pre>#@title Unpack pages 1–3 from the original city PDF</pre></details>
+<pre>Ready: oberlin-pages-1-3.pdf
+</pre>
+<h2>Read the PDF</h2><p>Each row keeps its page and its position among the records on that page. Page 1 starts with three template examples. The first data row comes immediately after them.</p>
+<details><summary>Cell 12 · Python</summary><pre>import csv
+import json
+import pandas as pd
+from afterpipe import extract_oberlin_pdf, prepare_records, export_bundle, apply_review_file
+
+rows = prepare_records(extract_oberlin_pdf(source))
+unknowns = [row for row in rows if &quot;unknown_material_preserved&quot; in row[&quot;flags&quot;]]
+assert len(rows) == 180 and len(unknowns) == 106
+print(f&quot;{len(rows)} records on three pages; {len(unknowns)} have an unknown side.&quot;)
+columns = [&quot;source_page&quot;, &quot;source_row&quot;, &quot;street_number&quot;, &quot;street_name&quot;, &quot;system_material_raw&quot;, &quot;customer_material_raw&quot;]
+pd.DataFrame(rows)[columns].head(5)
+</pre></details>
+<pre>180 records on three pages; 106 have an unknown side.
+</pre>
+<div class='table'><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>source_page</th>
+      <th>source_row</th>
+      <th>street_number</th>
+      <th>street_name</th>
+      <th>system_material_raw</th>
+      <th>customer_material_raw</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>1</td>
+      <td>1</td>
+      <td>21</td>
+      <td>North Cedar St.</td>
+      <td>Unknown - Likely Lead</td>
+      <td>Galvanized</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>1</td>
+      <td>2</td>
+      <td>24</td>
+      <td>North Cedar St.</td>
+      <td>Unknown - Likely Lead</td>
+      <td>Non-Lead - Copper</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>1</td>
+      <td>3</td>
+      <td>26</td>
+      <td>North Cedar St.</td>
+      <td>Unknown - Likely Lead</td>
+      <td>Non-Lead - Copper</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>1</td>
+      <td>4</td>
+      <td>29</td>
+      <td>North Cedar St.</td>
+      <td>Unknown - Likely Lead</td>
+      <td>Non-Lead - Copper</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>1</td>
+      <td>5</td>
+      <td>32</td>
+      <td>North Cedar St.</td>
+      <td>Unknown - Likely Lead</td>
+      <td>Non-Lead - Copper</td>
+    </tr>
+  </tbody>
+</table>
+</div></div>
+<h2>Read the first row against the page</h2><p>The crop below starts at the first data row. Read across from the street number to the last material column. The history column between the two sides answers a different question.</p><img src="data:image/png;base64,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" alt="First data rows on page 1">
+<h2>Record one example decision</h2><p>The note below is a reproducible example. A reviewer can replace it after reading the source. The review queue carries the original labels and line ID so a stale sheet cannot silently attach the note to another record.</p>
+<details><summary>Cell 13 · Python</summary><pre>initial = export_bundle(rows, &quot;afterpipe_before_review&quot;, source_path=source)
+with initial[&quot;review_queue&quot;].open(encoding=&quot;utf-8-sig&quot;, newline=&quot;&quot;) as file:
+    decision = next(csv.DictReader(file))
+decision[&quot;review_status&quot;] = &quot;reviewed&quot;
+decision[&quot;review_note&quot;] = &quot;Notebook example: page 1, row 1 reports Unknown - Likely Lead and Galvanized.&quot;
+with Path(&quot;example-review.csv&quot;).open(&quot;w&quot;, encoding=&quot;utf-8&quot;, newline=&quot;&quot;) as file:
+    writer = csv.DictWriter(file, fieldnames=decision.keys())
+    writer.writeheader()
+    writer.writerow(decision)
+apply_review_file(rows, &quot;example-review.csv&quot;)
+pd.DataFrame([rows[0]])[[&quot;source_page&quot;, &quot;source_row&quot;, &quot;review_status&quot;, &quot;overall_classification&quot;, &quot;flags&quot;]]
+</pre></details>
+<div class='table'><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>source_page</th>
+      <th>source_row</th>
+      <th>review_status</th>
+      <th>overall_classification</th>
+      <th>flags</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>1</td>
+      <td>1</td>
+      <td>reviewed</td>
+      <td>unknown</td>
+      <td>[unknown_material_preserved, galvanized_requir...</td>
+    </tr>
+  </tbody>
+</table>
+</div></div>
+<h2>Open the exports</h2><p>The queue now has one fewer transcription to check. The inventory still includes that line and the exceptions file still carries its unknown flag.</p>
+<details><summary>Cell 14 · Python</summary><pre>paths = export_bundle(rows, &quot;afterpipe_output&quot;, source_path=source)
+manifest = json.loads(paths[&quot;manifest&quot;].read_text())
+assert (manifest[&quot;row_count&quot;], manifest[&quot;reviewed_count&quot;], manifest[&quot;unresolved_review_count&quot;]) == (180, 1, 179)
+assert manifest[&quot;unknown_flag_count&quot;] == 106
+for name, path in paths.items():
+    print(name, path)
+print(&quot;Records:&quot;, manifest[&quot;row_count&quot;], &quot;| Reviewed:&quot;, manifest[&quot;reviewed_count&quot;],
+      &quot;| Awaiting review:&quot;, manifest[&quot;unresolved_review_count&quot;], &quot;| With an unknown side:&quot;, manifest[&quot;unknown_flag_count&quot;])
+with paths[&quot;inventory&quot;].open(encoding=&quot;utf-8-sig&quot;, newline=&quot;&quot;) as file:
+    receipt = next(csv.DictReader(file))
+print(receipt[&quot;source_page_url&quot;])
+print(receipt[&quot;review_note&quot;])
+</pre></details>
+<pre>inventory afterpipe_output/normalized_inventory.csv
+exceptions afterpipe_output/exceptions.csv
+review_queue afterpipe_output/review_queue.csv
+manifest afterpipe_output/run_manifest.json
+Records: 180 | Reviewed: 1 | Awaiting review: 179 | With an unknown side: 106
+https://cityofoberlin.com/wp-content/uploads/2025/03/2024-Lead-Service-Line-Inventory.pdf#page=1
+Notebook example: page 1, row 1 reports Unknown - Likely Lead and Galvanized.
+</pre>
+<h2>Where the evidence stops</h2><p>These are three pages from one dated inventory. A checked row records what the document says. Field inspections and water testing require separate evidence. My next check would be to give a reader a different flagged row and see whether they can trace the exported note back to the right page unaided. The repository includes the original 33-page PDF and tests that compare both material labels against an independent text reading on every page.</p></main></html>

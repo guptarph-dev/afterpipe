@@ -1,0 +1,21 @@
+# Local environments
+.venv/
+venv/
+.env
+
+# Python caches and build products
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+
+# Generated pipeline exports
+out/
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

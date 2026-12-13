@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AfterPipe · Read Oberlin’s pipe inventory</title>
+  <meta name="description" content="Find a line in Oberlin’s printed 2024 inventory, check the two material labels and export your review.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="#load">AfterPipe</a><nav aria-label="Main"><a href="#workspace">Review</a><a href="#sources">Evidence</a></nav></header>
+<main>
+  <section class="hero" id="load">
+    <div><p class="eyebrow">After the headlines</p><h1>What does the city know about this pipe?</h1>
+      <p>Oberlin’s 2024 inventory gives each side of a service line its own column. Find the printed row, check both sides, and keep a reference someone else can follow.</p>
+      <button class="primary" id="sample-btn">Explore the first 3 pages</button>
+      <button class="secondary" id="full-btn">Read all 33 pages</button>
+    </div>
+    <figure class="specimen"><figcaption>Oberlin Water Department <span>2024 inventory</span></figcaption>
+      <h2>North Cedar St. · first row</h2><dl><div><dt>System-owned portion</dt><dd>Unknown - Likely Lead</dd></div><div><dt>Customer-owned portion</dt><dd>Galvanized</dd></div></dl>
+      <div class="excerpt"><img src="assets/source-first-rows.png" alt="Cropped source page showing the first North Cedar Street records"></div>
+      <a href="data/oberlin-2024-inventory.pdf#page=1" target="_blank" rel="noopener">View the original · p. 1, row 1 ↗</a>
+    </figure>
+  </section>
+  <section class="file-section" aria-label="Load a PDF">
+    <details><summary>Open a local copy of the Oberlin PDF</summary>
+      <label for="source-url">Public citation URL</label><input id="source-url" type="url" value="https://cityofoberlin.com/wp-content/uploads/2025/03/2024-Lead-Service-Line-Inventory.pdf">
+      <label for="pdf-file">Inventory PDF</label><input id="pdf-file" type="file" accept=".pdf,application/pdf">
+    </details><p id="parse-status" role="status"></p>
+  </section>
+  <section id="workspace" class="workspace hidden" aria-label="Inventory workspace">
+    <div class="workspace-head"><div><p class="eyebrow">Inventory review</p><h2 id="dataset-title"></h2><p id="dataset-meta"></p></div><button id="new-btn" class="text-btn">Close inventory</button></div>
+    <div class="stats"><div><strong id="stat-total"></strong><span>printed records</span></div><div><strong id="stat-unknown"></strong><span>with an unknown side</span></div><div><strong id="stat-review"></strong><span>awaiting review</span></div><div><strong id="stat-reviewed"></strong><span>transcriptions checked</span></div></div>
+    <div class="toolbar"><div class="filters" role="group" aria-label="Filter rows">
+      <button class="filter" data-filter="all" aria-pressed="true">All rows</button><button class="filter" data-filter="review" aria-pressed="false">Awaiting review</button><button class="filter" data-filter="unknown" aria-pressed="false">Unknown side</button>
+    </div><label class="search">Find a row<input id="search" type="search" placeholder="Street or line ID"></label></div>
+    <div class="table-wrap"><table><thead><tr><th>Street / line ID</th><th>System side</th><th>Customer side</th><th>Source</th><th>Review</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="table-foot"><p id="row-count" role="status"></p><div><button id="prev-btn">Previous</button> <button id="next-btn">Next</button></div><button class="primary" id="export-next">Export records ↓</button></div>
+  </section>
+  <section id="export" class="export-section hidden"><p class="eyebrow">Download</p><h2>Keep the source with the row.</h2><p id="export-meta"></p>
+    <div class="export-grid"><button id="csv-btn"><strong>Inventory CSV</strong><small>All records and review notes</small></button><button id="exceptions-btn"><strong>Exceptions CSV</strong><small>One entry per flag</small></button><button id="queue-btn"><strong>Review queue CSV</strong><small>Rows still awaiting review</small></button><button id="manifest-btn"><strong>Run manifest</strong><small>JSON counts and source</small></button></div><p id="download-status" role="status"></p>
+  </section>
+  <section id="sources" class="sources"><div><p class="eyebrow">Why this record matters</p><h2>Publication leaves a question open.</h2></div><div>
+    <p>After Flint, the question of which lines still contain lead outlasted the headlines. Oberlin describes crews checking both sides of a curb valve to settle unknowns. This tool lets a reader trace what the 2024 record said before asking what has since been verified. <a href="https://cityofoberlin.com/city-government/departments/public-works/water-department/">City inspection plan ↗</a></p>
+    <p>“Reviewed” means someone checked the transcription. Pipe identification takes separate evidence. This version reads one text-based layout, and the source PDF’s reuse license is unknown. <a href="data/SOURCES.md">Data notes</a> · <a href="docs/SEARCH_LEDGER.md">Existing tools</a></p>
+  </div></section>
+</main>
+<footer>AfterPipe · Blindspot 2026 · <a href="AI_DISCLOSURE.md">AI use</a></footer>
+<dialog id="review-dialog" aria-labelledby="dialog-location">
+  <form method="dialog" class="dialog-head"><div><p class="eyebrow">Check the transcription</p><h2 id="dialog-location"></h2></div><button aria-label="Close review">×</button></form>
+  <p id="dialog-source"></p><div id="source-preview" class="row-preview" aria-live="polite"></div>
+  <div id="dialog-flags" class="flag-list"></div>
+  <div class="mapping-grid"><div><label for="system-raw">Printed system side</label><output id="system-raw"></output><label for="system-normalized">System mapping</label><select id="system-normalized"></select></div><div><label for="customer-raw">Printed customer side</label><output id="customer-raw"></output><label for="customer-normalized">Customer mapping</label><select id="customer-normalized"></select></div></div>
+  <label for="review-note">What did you check?</label><textarea id="review-note" placeholder="Record what you could confirm on the printed page."></textarea>
+  <small>Download the inventory to keep your notes after this session.</small>
+  <p id="decision-status" role="status"></p><div class="dialog-actions"><button class="primary" id="save-review">Save checked transcription</button><button id="save-draft">Save draft</button></div>
+</dialog>
+<script src="data/sample-rows.js"></script><script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+Cell 1: PASS (1 output(s))
+Cell 2: PASS (0 output(s))
+Cell 3: PASS (1 output(s))
+Cell 4: PASS (1 output(s))
+Cell 5: PASS (1 output(s))
+Cell 6: PASS (1 output(s))
+Cell 7: PASS (1 output(s))
+Cell 8: PASS (1 output(s))
+Cell 9: PASS (1 output(s))
+Cell 10: PASS (1 output(s))
+Cell 11: PASS (1 output(s))
+Cell 12: PASS (2 output(s))
+Cell 13: PASS (1 output(s))
+Cell 14: PASS (1 output(s))
+Executed 14 code cells in-process; outputs saved to notebooks/afterpipe.ipynb
+PASS: 14 cells

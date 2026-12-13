@@ -1,0 +1,17 @@
+{
+  "project": "AfterPipe",
+  "parser_version": "oberlin-coordinate-v1.0.0",
+  "generated_at": "2026-12-13T00:03:33.507Z",
+  "source_filename": "oberlin-2024-inventory.pdf",
+  "source_url": "https://cityofoberlin.com/wp-content/uploads/2025/03/2024-Lead-Service-Line-Inventory.pdf",
+  "row_count": 180,
+  "reviewed_count": 1,
+  "needs_review_count": 179,
+  "unknown_rows_preserved": 106,
+  "exception_count": 166,
+  "limits": [
+    "Oberlin text layout only",
+    "No OCR",
+    "No material prediction or safety determination"
+  ]
+}

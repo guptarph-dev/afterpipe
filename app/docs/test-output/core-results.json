@@ -1,0 +1,12 @@
+{
+  "engine": "PDF.js in Node",
+  "pages": 33,
+  "full_pdf_rows": 2223,
+  "independent_page_checks": 33,
+  "sample_rows": 180,
+  "awaiting_review": 179,
+  "reviewed": 1,
+  "sample_unknown_rows": 106,
+  "sample_flags": 110,
+  "status": "PASS"
+}

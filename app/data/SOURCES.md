@@ -1,0 +1,5 @@
+# Data notes
+
+The original `oberlin-2024-inventory.pdf` is the City of Oberlin’s 2024 Lead Service Line Inventory, retrieved December 12, 2026. SHA-256 is `35c859627a7b590d2641688641be4ce53593076e92949ff118883f854c26c8cf`. The source is publicly posted. Its reuse license is unknown. [Original PDF](https://cityofoberlin.com/wp-content/uploads/2025/03/2024-Lead-Service-Line-Inventory.pdf) · [Oberlin Water Department](https://cityofoberlin.com/city-government/departments/public-works/water-department/)
+
+The local PDF.js reader produced `sample-rows.js` (180 records, pages 1–3) and `full-extracted-rows.json` (2,223 records, pages 1–33). Fourteen IDs on page 18 contain letters. The Python reader independently reproduced the raw columns. The crop in `assets/` comes from the data rows below the three examples on page 1. IDs are present in the PDF text layer even where the page draws them white on white. The five page-1 reference rows are earlier project checks. Source and inspection-plan links were checked again December 13, 2026.

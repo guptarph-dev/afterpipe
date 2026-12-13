@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "afterpipe"
+version = "1.1.0"
+description = "Turn a public Oberlin lead-service-line inventory into source-linked reviewable rows."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Aaryan Gupta"}]
+dependencies = [
+  "pdfplumber>=0.11.0,<1.0",
+  "pandas>=2.2,<3.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0,<10.0"]
+
+[project.scripts]
+afterpipe = "afterpipe.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

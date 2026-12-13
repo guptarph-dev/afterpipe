@@ -1,0 +1,8 @@
+# runtime
+pdfplumber>=0.11.0,<1.0
+pandas>=2.2,<3.0
+# tests + running the notebook locally
+pytest>=8.0,<10.0
+nbformat>=5.9
+nbclient>=0.10
+ipykernel>=6.29

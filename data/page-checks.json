@@ -1,0 +1,170 @@
+{
+  "source_pdf_sha256": "35c859627a7b590d2641688641be4ce53593076e92949ff118883f854c26c8cf",
+  "pages": [
+    {
+      "page": 1,
+      "rows": 42,
+      "sha256": "9acb9f5e57bfe1b419a243114ad830634e02095bfcbf6db368dbb4286c298141"
+    },
+    {
+      "page": 2,
+      "rows": 69,
+      "sha256": "dcaaf5ff9bfd71cc54cdf5523bec63c1062acb3b0f458e26c6e5597478c12b19"
+    },
+    {
+      "page": 3,
+      "rows": 69,
+      "sha256": "0a98edd70b424ee99a6847f8523f4f8201372e1db1825442b4d3c3681e4f8e18"
+    },
+    {
+      "page": 4,
+      "rows": 69,
+      "sha256": "2c31d7bdfd09c3683a2a865812defe84c1ccc603c5edbce66e90e65d064a0369"
+    },
+    {
+      "page": 5,
+      "rows": 69,
+      "sha256": "80db5c70f5d6e492e2d41ba6a2c5d2a91d6a40bdec73ac227a32840562ef90a8"
+    },
+    {
+      "page": 6,
+      "rows": 69,
+      "sha256": "df2afb1e1bacf3cd07d3d64022b85738e8d2d317af8bbf3e65a942cecc4a012b"
+    },
+    {
+      "page": 7,
+      "rows": 69,
+      "sha256": "b3c743ec8d5f7211d264339cdd7263f696605d449175efcd3fe97606692de66a"
+    },
+    {
+      "page": 8,
+      "rows": 69,
+      "sha256": "e2f36a827af0690e35050dca763e174d82ba753b0d2e6bd82b7ff83c59da6a55"
+    },
+    {
+      "page": 9,
+      "rows": 69,
+      "sha256": "c9a10b70b4ea002daf812518297f67f199b8afc05c154c48dd0d13ece37ddca7"
+    },
+    {
+      "page": 10,
+      "rows": 69,
+      "sha256": "20dce14fc0e8b8825b6386c2a4cf296102608202da2610ad6ed9f493d46be521"
+    },
+    {
+      "page": 11,
+      "rows": 69,
+      "sha256": "a61ff7f1076f35050dc35974a9d3d08bd7c5326ad0b78702f835e383d674783b"
+    },
+    {
+      "page": 12,
+      "rows": 69,
+      "sha256": "2578125afb8a6fc08bdf872aed3868febd966d7e5b0172cfa03acfd0b243d40d"
+    },
+    {
+      "page": 13,
+      "rows": 69,
+      "sha256": "28100e9040d197f7176d11fd259d56b054719781e401e54ddf91e3ba60305fa0"
+    },
+    {
+      "page": 14,
+      "rows": 69,
+      "sha256": "b876314abfccf7b339be65356dbe68531dbb10f0c2c660044737b2bf05a15c84"
+    },
+    {
+      "page": 15,
+      "rows": 69,
+      "sha256": "568b30650371862148dcae4b809efa5a8fa567a77199bef9043d8a788add046d"
+    },
+    {
+      "page": 16,
+      "rows": 69,
+      "sha256": "3cfefbe64e46700c99632639578aa236a617b14a17286cf94c7f63fcf61b1729"
+    },
+    {
+      "page": 17,
+      "rows": 69,
+      "sha256": "b7ca2013e71d7c4cb5852c840b74673613eb5e9c331e400d323a3b14e26a22d1"
+    },
+    {
+      "page": 18,
+      "rows": 69,
+      "sha256": "e47665196ea6fe33588ba50f0136c9fe07a202aabc408e49918339cf6cdd9f69"
+    },
+    {
+      "page": 19,
+      "rows": 69,
+      "sha256": "e813d59beb2dbd635cb331c829c8a6015ebe7a178961a6295377eb8536fa0622"
+    },
+    {
+      "page": 20,
+      "rows": 69,
+      "sha256": "bc320d21fce175f27649288285f69cfc2356121c86df6b6be9f7f969585a891b"
+    },
+    {
+      "page": 21,
+      "rows": 69,
+      "sha256": "1e1110833bbffb0a571c4d7c1eda966ee760093a70e139ce9bc629cb539ea006"
+    },
+    {
+      "page": 22,
+      "rows": 69,
+      "sha256": "f4fcd4c85e82d21727d2a7dc9a6ee0575afc9d69466f46a38ac93292d98f1381"
+    },
+    {
+      "page": 23,
+      "rows": 69,
+      "sha256": "7e2348e392d6228421237ae0ff9e3e38bed7c53eabb720f22b5a42f14fa3c1a0"
+    },
+    {
+      "page": 24,
+      "rows": 69,
+      "sha256": "0fddec3e357117a12d0b2adaf2ba3403fadf0d2e97aa767aeeeeb511d3b1fda8"
+    },
+    {
+      "page": 25,
+      "rows": 69,
+      "sha256": "aed77397dbb1dcadcc224e253fbdb5ad45183c971efdd472a8559ff5590aafc3"
+    },
+    {
+      "page": 26,
+      "rows": 69,
+      "sha256": "ff1258db40b249a39a80b5c80790eeb43d67a227069aa65c15a60ba18500b10e"
+    },
+    {
+      "page": 27,
+      "rows": 69,
+      "sha256": "d1dbb7e946d895a95a7b100b4e7653bec67a2292c0756df1eebbfec70662bfd1"
+    },
+    {
+      "page": 28,
+      "rows": 69,
+      "sha256": "a1751d098c2bb6fad176e1d8d479261cbcff4b7159792f0cb7eb74691d1de615"
+    },
+    {
+      "page": 29,
+      "rows": 69,
+      "sha256": "cd617c319c2fcac38b6e8efffa432396d094179ae4072200807b4a92ad39d157"
+    },
+    {
+      "page": 30,
+      "rows": 69,
+      "sha256": "7d6b55fc38c0fa560055008c9753f65cb11b5287d91c0852914d2f44e0077f1a"
+    },
+    {
+      "page": 31,
+      "rows": 69,
+      "sha256": "60d8c65b6bba691f86145a60731200df54d651bb08adb00c979550df4d6eea32"
+    },
+    {
+      "page": 32,
+      "rows": 69,
+      "sha256": "4f942db3b29dbd1905cd1dbda0773a05c62b61cf85cf3e0f90eabd796a682bf3"
+    },
+    {
+      "page": 33,
+      "rows": 42,
+      "sha256": "a40504c0495016f20754cb1dbc343f5bbe153929b0620bee7371d072f2fb2daa"
+    }
+  ]
+}

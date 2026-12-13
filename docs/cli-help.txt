@@ -1,0 +1,20 @@
+usage: afterpipe [-h] --input INPUT [--output-dir OUTPUT_DIR]
+                 [--review-file REVIEW_FILE] [--source-url SOURCE_URL]
+
+Convert Oberlin inventory rows or PDF into source-linked CSVs. No server; no
+automatic network access.
+
+options:
+  -h, --help            show this help message and exit
+  --input INPUT         Bundled/extracted .json, .csv, or the Oberlin text-
+                        based .pdf
+  --output-dir OUTPUT_DIR
+                        Directory for CSVs and run_manifest.json (default:
+                        out)
+  --review-file REVIEW_FILE
+                        Completed review CSV. Repeat in order to carry earlier
+                        decisions forward.
+  --source-url SOURCE_URL
+                        Public source URL recorded during PDF extraction
+
+No server is started. Unknown labels remain unknown and require human review.
